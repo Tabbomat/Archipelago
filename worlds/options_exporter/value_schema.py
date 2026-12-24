@@ -17,7 +17,7 @@ def value_schema(schema: Any) -> Node:
     try:
         return _translate(schema)
     except Exception:
-        return _opaque(schema, True)
+        return opaque(schema, True)
 
 
 def loads_own_way(option: type) -> bool:
@@ -48,7 +48,7 @@ def _translate(node: Any, extra_keys: bool = False) -> Node:
         return {"type": "list", "container": kind.__name__, "items": items}
     if isinstance(node, dict):
         if any(isinstance(key, Hook) for key in node):  # also Forbidden: runs code or rejects keys
-            return _opaque(node, True)
+            return opaque(node, True)
         entries = []
         for key, value in node.items():
             optional = isinstance(key, Optional)
@@ -65,10 +65,11 @@ def _translate(node: Any, extra_keys: bool = False) -> Node:
     if node is None or kind in (str, int, bool) or (kind is float and math.isfinite(node)):
         return {"type": "literal", "value": node}
     # `validate` may return another value (Use, custom validators). Classes and plain callables only accept or reject.
-    return _opaque(node, hasattr(node, "validate") and not isinstance(node, type) and kind is not Regex)
+    return opaque(node, hasattr(node, "validate") and not isinstance(node, type) and kind is not Regex)
 
 
-def _opaque(node: Any, transforms: bool) -> Node:
+def opaque(node: Any, transforms: bool) -> Node:
+    """Describe something that can't be translated, and whether it may change the value."""
     try:
         text = repr(node)
     except Exception:

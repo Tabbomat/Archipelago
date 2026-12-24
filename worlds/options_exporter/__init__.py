@@ -10,7 +10,7 @@ import yaml
 import Utils
 from worlds.AutoWorld import World
 from worlds.LauncherComponents import Component, components, Type
-from .value_schema import value_schema
+from .value_schema import loads_own_way, opaque, value_schema
 
 
 class APWorldEncoder(json.JSONEncoder):
@@ -194,7 +194,10 @@ def export_apworld_options(*args):
                     opt_data.update(class_vars)
                     # set last, so that a class variable can't replace it
                     if "schema" in class_vars:
-                        opt_data["value_schema"] = value_schema(class_vars["schema"])
+                        schema = class_vars["schema"]
+                        # a schema that validates a converted value doesn't describe what players write
+                        opt_data["value_schema"] = opaque(schema, True) if loads_own_way(option) \
+                            else value_schema(schema)
                     else:
                         opt_data.pop("value_schema", None)
                     world_options[name] = opt_data

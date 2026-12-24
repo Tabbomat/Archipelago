@@ -38,6 +38,14 @@ class InheritedSchemaOption(SchemaOption):
     """Inherits its schema."""
 
 
+class ConvertingOption(SchemaOption):
+    """Converts the value before the inherited schema validates it."""
+
+    @classmethod
+    def from_any(cls, data: str) -> "ConvertingOption":
+        return cls(data.split(","))
+
+
 class CollidingOption(OptionList):
     """Has no schema, only a class variable that collides with the exported field."""
     value_schema = "class variable"
@@ -80,3 +88,10 @@ class TestExport(unittest.TestCase):
         for name, option in options.items():
             self.assertEqual("value_schema" in option, "schema" in option, name)
         self.assertNotIn("value_schema", options["colliding"])
+
+    def test_value_schema_of_converted_value_is_opaque(self) -> None:
+        option = self.export(converting=ConvertingOption)["converting"]
+
+        self.assertEqual(option["value_schema"],
+                         {"type": "opaque", "repr": repr(SchemaOption.schema), "transforms": True})
+        self.assertEqual(option["schema"], repr(SchemaOption.schema))
