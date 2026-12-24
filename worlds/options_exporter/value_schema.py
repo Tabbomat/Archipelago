@@ -20,6 +20,18 @@ def value_schema(schema: Any) -> Node:
         return _opaque(schema, True)
 
 
+def loads_own_way(option: type) -> bool:
+    """Whether a class converts the player's value itself before its schema validates it."""
+    for cls in option.mro():
+        if cls.__module__ == "Options":  # Archipelago's own classes pass the value on unchanged
+            return False
+        # AssembleOptions generates a `meta__init__` for classes that have a schema but no `__init__`
+        init = getattr(cls.__dict__.get("__init__"), "__name__", "meta__init__")
+        if "from_any" in cls.__dict__ or init != "meta__init__":
+            return True
+    return False
+
+
 def _translate(node: Any, extra_keys: bool = False) -> Node:
     kind = type(node)
     if kind in (Schema, Const):
