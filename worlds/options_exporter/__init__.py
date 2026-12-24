@@ -184,6 +184,10 @@ def export_apworld_options(*args):
                             class_vars["default"] = default_to_json(class_vars["default"])
                         except Exception as ex:
                             logging.warning("Cannot convert default of option %s (%s): %s", world_name, name, ex)
+                            # null alone could be a real default, so mark it and name the type that was not convertible
+                            default_type = type(class_vars["default"])
+                            class_vars["default"] = None
+                            class_vars["unconvertible_default"] = f"{default_type.__module__}.{default_type.__qualname__}"
 
                     # add class variables
                     opt_data.update(class_vars)
