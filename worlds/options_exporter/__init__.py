@@ -2,8 +2,10 @@ import json
 import logging
 import os
 import types
-from collections.abc import KeysView, ValuesView, ItemsView
+from collections.abc import KeysView, Mapping, Set, ValuesView, ItemsView
 from typing import Any
+
+import yaml
 
 import Utils
 from worlds.AutoWorld import World
@@ -27,6 +29,36 @@ class APWorldEncoder(json.JSONEncoder):
         except TypeError:
             # Ultimate fallback to string representation to prevent crashes
             return str(obj)
+
+
+def default_to_json(value: Any) -> Any:
+    """
+    Convert an option default to the JSON value matching what Archipelago's template generator writes for it.
+
+    Like the template, iterables become lists and other objects are dumped as YAML, which honors representers
+    registered by worlds for their own classes. Raises an exception if there is no plain data equivalent.
+    """
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if isinstance(value, Mapping):
+        for key in value:
+            if key is not None and not isinstance(key, (bool, int, float, str)):
+                raise TypeError(f"{type(key).__name__} is not a valid JSON key")
+        return {key: default_to_json(item) for key, item in value.items()}
+    if isinstance(value, (Set, ValuesView)):
+        # no meaningful order, so sort for reproducible exports
+        try:
+            value = sorted(value)
+        except TypeError:
+            value = sorted(value, key=str)
+    try:
+        items = list(value)
+    except TypeError:
+        # safe_load rejects the python-specific tags that yaml.dump falls back to for unknown classes
+        loaded = yaml.safe_load(yaml.dump(value))
+        json.dumps(loaded)  # YAML has types that JSON lacks, such as dates
+        return loaded
+    return [default_to_json(item) for item in items]
 
 
 class OptionsExporterWorld(World):
@@ -146,6 +178,12 @@ def export_apworld_options(*args):
                         "class_name": mro[0].__name__,
                         "parent_classes": parent_classes
                     }
+
+                    if "default" in class_vars:
+                        try:
+                            class_vars["default"] = default_to_json(class_vars["default"])
+                        except Exception as ex:
+                            logging.warning("Cannot convert default of option %s (%s): %s", world_name, name, ex)
 
                     # add class variables
                     opt_data.update(class_vars)
