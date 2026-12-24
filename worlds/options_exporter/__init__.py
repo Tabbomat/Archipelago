@@ -10,6 +10,7 @@ import yaml
 import Utils
 from worlds.AutoWorld import World
 from worlds.LauncherComponents import Component, components, Type
+from .value_schema import value_schema
 
 
 class APWorldEncoder(json.JSONEncoder):
@@ -191,6 +192,11 @@ def export_apworld_options(*args):
 
                     # add class variables
                     opt_data.update(class_vars)
+                    # set last, so that a class variable can't replace it
+                    if "schema" in class_vars:
+                        opt_data["value_schema"] = value_schema(class_vars["schema"])
+                    else:
+                        opt_data.pop("value_schema", None)
                     world_options[name] = opt_data
 
                 except AttributeError:
